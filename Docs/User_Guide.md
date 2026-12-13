@@ -14,11 +14,16 @@ This guide walks through using the app end to end.
 
 ## Quick Start
 
-Three steps, in the sidebar, in order:
+The app is a single page of cards, read top to bottom. Each step card explains itself and
+stays locked until the previous step is done. A progress bar under the header stays visible
+as you scroll: it shows which step you're on, and clicking a step jumps to it. Finished steps
+fold into a one-line summary; click **Change** to open one again.
 
-1. **1. Upload Samples Data** — select the correct data layout, then upload your file.
-2. **2. Calculate Toxicity** — becomes active once all compounds have a CASRN.
-3. **3. Download Results** — exports a multi-sheet Excel workbook.
+1. **Upload your data** — pick the data layout that matches your file (an example of each
+   layout is shown), then click **"Upload samples"**.
+2. **Check CASRN matches & calculate** — review the matched CAS Registry Numbers, fill in any
+   missing ones, then click **"Submit selected lines and calculate toxicity"**.
+3. **Results** — how to read the PTI, the plots and tables, and **"Download results (Excel)"**.
 
 The sections below cover each step in detail.
 
@@ -64,31 +69,43 @@ transpose the data for you — a useful signal that the wrong layout was selecte
 
 ## Step 1 — Upload Your Data
 
-In the sidebar, choose the matching **Data layout** radio button, then click
-**"1. Upload Samples Data"**. The app immediately resolves compound names to CAS Registry
-Numbers (CASRNs) and navigates to the **CASRN Matching** tab.
+In the **Upload your data** card (step 1), choose the matching **Data layout** radio
+button (the card shows an example of the selected layout), leave **"Search PubChem for
+unrecognised pollutant names"** ticked unless you want to skip the online lookup, then click
+**"Upload samples"**. The app immediately resolves compound names to CAS Registry Numbers
+(CASRNs) and scrolls down to step 2.
 
 > 🎥 **Screencast — Preparing & Uploading Your Data**
 > Shows: formatting an input file (choosing Layout A vs Layout B, confirming concentrations
-> are in ng/L), selecting the matching data layout in the sidebar, uploading the file, and
-> the automatic jump to the CASRN Matching tab.
+> are in ng/L), selecting the matching data layout, and uploading the file.
 > `[ADD YOUTUBE LINK]`
 
 ---
 
 ## Step 2 — Resolve CASRN Matches
 
-Compound names are resolved through up to three layers:
+This happens in the **Check CASRN matches & calculate** card (step 2). Compound names are
+resolved through up to three layers:
 
 1. **Known_CAS (instant, always on)** — a curated internal table of commonly monitored
    compounds. Exact matches are confirmed automatically.
-2. **PubChem REST API (optional)** — toggle with the **"Web search for pollutant names"**
-   checkbox. Candidate matches appear in the **Candidate Matches** table; review them,
-   uncheck any incorrect suggestions, then click **"Submit Selected Lines"**.
-3. **Manual CASRN Entry** — for anything still unresolved, enter the CASRN directly
-   (e.g. `107-13-1`) in the section below the table and click **"Add CASRN"**.
+2. **PubChem REST API (optional)** — toggle with the **"Search PubChem for unrecognised
+   pollutant names"** checkbox in the step 1 card. PubChem suggestions appear pre-ticked in the
+   matching table; untick any incorrect ones.
+3. **Manual entry** — names with no match appear as **Manual** rows at the top of the table.
+   Type the CASRN (e.g. `107-13-1`) and tick the row.
 
-The **"2. Calculate Toxicity"** button activates once every compound has a confirmed CASRN.
+The table lists only the names that need you. Names matched automatically from Known_CAS
+are folded under **"✓ N compounds matched automatically — show list"**.
+
+Then click **"Submit selected lines and calculate toxicity"**: the ticked rows are confirmed and
+the toxicity is calculated in one step. Rows left without a CASRN are left out of the
+calculation and listed in a form below the table, where you can still add a CASRN
+(**"Add CASRN"**) and click **"Recalculate toxicity"**. The full matching log is under
+**Matching log**.
+
+The **Advanced assessment** checkbox (off by default), just above the button, adds the
+optional methods described below.
 
 If two rows resolve to the same CASRN (e.g. a compound listed under two synonyms), the app
 shows a duplicate-CASRN warning — both rows will still be summed into the PTI, effectively
@@ -104,7 +121,8 @@ double-counting that compound, so remove one before proceeding.
 
 ## Step 3 — Calculate Toxicity
 
-Click **"2. Calculate Toxicity"**. For each compound *i*, sample *j*, and taxonomic group
+The calculation runs when you click **"Submit selected lines and calculate toxicity"** (or
+**"Calculate toxicity"** when there is nothing to review). For each compound *i*, sample *j*, and taxonomic group
 *g* (algae, crustacean, fish):
 
 ```
@@ -126,11 +144,11 @@ uncertainty in that value.
 
 **Where to find the results:**
 
-- **In the app** — results populate immediately in the **Toxicity Plots** tab (top 10
-  riskiest samples and top 10 most toxic pollutants per taxonomic group, interactive) and
-  the **Toxicity Tables** tab (full per-compound TU/PTI tables, colour-coded by the risk
-  thresholds above). See *Step 4 — Viewing Results* below for details.
-- **In Excel** — clicking **"3. Download Results"** exports the same per-compound TU/PTI
+- **In the app** — the **Results** card (step 3) unlocks and the page scrolls to it. It has
+  **Plots** (the most toxic samples per taxonomic group, split by compound contribution) and
+  **Tables** (full per-compound TU/PTI tables, colour-coded by the risk thresholds above).
+  See *Step 4 — Viewing Results* below for details.
+- **In Excel** — clicking **"Download results"** exports the same per-compound TU/PTI
   values (plus the original data, CASRN report, and toxicity coverage) as a multi-sheet
   workbook. See *Step 4 — Viewing Results → Download Results* below for the full sheet
   layout.
@@ -145,13 +163,23 @@ uncertainty in that value.
 
 ## Step 4 — Viewing Results
 
-- **Toxicity Plots tab** — top 10 riskiest samples by PTI, and top 10 most toxic pollutants,
-  per taxonomic group. All plots are interactive (hover for details, click legend entries
-  to isolate groups).
-- **Toxicity Tables tab** — full per-compound TU / PTI tables per group, colour-coded by
+The **Results** card (step 3) starts with one summary tile per taxonomic group (algae,
+crustaceans, fish, in the plot colours). Each tile shows the highest PTI and how many samples
+are acute (≥ 1) or chronic (0.1–1); click a tile to jump to that group's plot. Then come the
+risk-interpretation table above and:
+
+- **Plots** — one stacked bar chart per taxonomic group (algae, crustaceans,
+  fish), titled in the group's colour (algae green, crustaceans red, fish blue). Each chart
+  shows the top 5, the top 10 or all samples by RQtg (the summed Toxic Units; choose with the
+  **Top 5 / Top 10 / All samples** selector), with each bar split into the contribution of that
+  group's five most toxic compounds (ranked by their summed TU across the samples shown)
+  and a grey **Other** segment for the remaining compounds. A compound keeps the same colour
+  in every chart. Dashed lines mark the chronic (0.1, orange) and acute (1.0, red) thresholds;
+  the acute line is drawn only when a sample reaches at least 0.5.
+- **Tables** — full per-compound TU / PTI tables per group, colour-coded by
   the risk thresholds above (orange ≥ 0.1, red ≥ 1.0).
 
-Read the disclaimer at the top of the Toxicity Plots tab before interpreting results —
+Read the disclaimer at the bottom of the Results card before interpreting results —
 TaxoTox is a research screening tool, not a basis for regulatory decisions on its own.
 
 > 🎥 **Screencast — Viewing Results**
@@ -163,9 +191,12 @@ TaxoTox is a research screening tool, not a basis for regulatory decisions on it
 
 ### Download Results
 
-Click **"3. Download Results"**. The standard export is a single Excel workbook with six
+Click **"Download results (Excel)"** in the Results card. The standard export is a single Excel workbook with these
 sheets:
 
+- **Legend** — formulas, risk thresholds and the disclaimer
+- **Plots** — the three charts from the app, using the Top 5 / Top 10 /
+  All samples choice selected in the app when you download
 - **Original data** — the uploaded concentration matrix (ng/L)
 - **Algae / Crustacean / Fish toxicity** — per-compound TU and PTI per sample
 - **CASRN Report** — matched and unmatched compounds with CASRNs
@@ -178,7 +209,7 @@ taxonomic group) is produced and both files are bundled into a single `.zip`.
 
 ## Optional — Advanced Assessment
 
-Expand **"Advanced Assessment"** in the sidebar to opt into additional methods, run
+In step 2, tick **"Advanced assessment"** (off by default) and choose the methods to run
 alongside the standard calculation on the same button press:
 
 - **HC5-based TU/PTI** — uses the 5th-percentile Species Sensitivity Distribution
@@ -254,9 +285,9 @@ Full formulas, data sources, and validation for each method are in
 Check that you selected the correct data layout (Layout A vs B). If more than 75% of the
 first-column names are unrecognised, the app will prompt you to transpose automatically.
 
-**The "2. Calculate Toxicity" button stays greyed out.**
-At least one compound still needs a CASRN. Check the CASRN Matching tab for remaining
-unmatched entries.
+**The "Calculate toxicity" button stays greyed out.**
+No compound has a CASRN yet. Tick at least one row in the step 2 table, or enter a CASRN
+for a Manual row.
 
 **I see a duplicate-CASRN warning.**
 Two rows in your file resolved to the same compound (usually two synonyms). Remove one

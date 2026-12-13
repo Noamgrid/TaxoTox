@@ -16,7 +16,7 @@ ECOTOX Knowledgebase as the primary toxicological denominator.
 The application supports three taxonomic groups: fish, algae, and crustacean.
 Default behaviour uses the ECOTOX median LC50/EC50 as the TU denominator (Concentration
 Addition framework). Advanced methods — HC5-based TU, Benchmark Hazard Index, Independent Action, and CAMA —
-are opt-in via an "Advanced Assessment" sidebar panel. When enabled, calculations run for
+are opt-in via the "Advanced assessment" checkbox in step 2. When enabled, calculations run for
 all selected methods on the same button press. Results are delivered as two separate Excel
 files: `taxotox_basic_*.xlsx` (standard CA results, unchanged from default behaviour) and
 `taxotox_advanced_*.xlsx` (one sheet per advanced method × taxonomic group). When both files
@@ -1176,13 +1176,13 @@ Compound names in the input file are resolved to CAS Registry Numbers (CASRNs) t
 
 **Layer 1 — Known_CAS (exact, instant):** a curated internal table (`Known_CAS.fst`) of compound names and their CASRNs. Exact string matches are confirmed automatically with no user interaction. The table is designed to hold multiple synonyms per compound (e.g. "Albuterol", "Salbutamol", and "Albuterol / Salbutamol" may all map to the same CASRN 18559-94-9). Each entry has a `PREFERRED_NAME` which is the canonical display name used in all outputs.
 
-**Layer 2 — PubChem REST API (optional):** when enabled, unresolved names are queried live against the PubChem compound database via the `webchem` R package. Candidate matches are presented for user review in the CASRN Matching tab. Accepted matches are appended to a pending-compounds Google Sheet for future integration into Known_CAS via the curation script (`Code/taxotox_curate.R`). Curation is Sheets-only — there is no local-file fallback — so pending items persist across shinyapps.io restarts and there is exactly one queue to review, regardless of which machine or deployment logged the compound.
+**Layer 2 — PubChem REST API (optional):** when enabled, unresolved names are queried live against the PubChem compound database via the `webchem` R package. Candidate matches are presented for user review in step 2 ("Check CASRN matches & calculate"). Accepted matches are appended to a pending-compounds Google Sheet for future integration into Known_CAS via the curation script (`Code/taxotox_curate.R`). Curation is Sheets-only — there is no local-file fallback — so pending items persist across shinyapps.io restarts and there is exactly one queue to review, regardless of which machine or deployment logged the compound.
 
-**Manual entry:** compounds still unresolved after both layers can have their CASRN entered directly in the CASRN Matching tab. These are also logged to the same Google Sheet.
+**Manual entry:** compounds still unresolved after both layers can have their CASRN entered directly in step 2 ("Check CASRN matches & calculate"). These are also logged to the same Google Sheet.
 
 ### Synonym handling and duplicate CASRN detection
 
-Known_CAS supports many-to-one name→CASRN mapping to accommodate synonyms and common name variants. If two different rows in the input file resolve to the same CASRN (e.g. the user supplied both "Albuterol" and "Salbutamol" as separate compounds), the app detects this and shows a warning in the CASRN Matching tab. The two rows are processed independently, which means their concentrations are counted separately and summed in the PTI — effectively double-counting the compound. The recommended corrective action is to remove one synonym from the input file before calculating.
+Known_CAS supports many-to-one name→CASRN mapping to accommodate synonyms and common name variants. If two different rows in the input file resolve to the same CASRN (e.g. the user supplied both "Albuterol" and "Salbutamol" as separate compounds), the app detects this and shows a warning in step 2. The two rows are processed independently, which means their concentrations are counted separately and summed in the PTI — effectively double-counting the compound. The recommended corrective action is to remove one synonym from the input file before calculating.
 
 ---
 

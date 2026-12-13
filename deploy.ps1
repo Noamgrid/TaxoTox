@@ -3,6 +3,7 @@
 # Files deployed:
 #   Code/app.R                     - main Shiny application
 #   Code/taxotox-service.json      - Google Sheets service account key
+#   Code/www/                      - logo, favicon and stylesheet (served at the site root)
 #   Data/taxotox_reference.fst     - pre-aggregated LC50 / benchmark reference table
 #   Data/Known_CAS.fst             - curated compound name -> CASRN lookup
 #
@@ -30,6 +31,7 @@ New-Item -Path "$tempDir\Data" -ItemType Directory | Out-Null
 # 2. Copy app files (flat — shinyapps.io serves from app root)
 Copy-Item -Path (Join-Path $projectRoot "Code\app.R")               -Destination $tempDir
 Copy-Item -Path (Join-Path $projectRoot "Code\taxotox-service.json") -Destination $tempDir
+Copy-Item -Path (Join-Path $projectRoot "Code\www") -Destination $tempDir -Recurse
 
 # 3. Copy required data files only
 $dataFiles = @(
