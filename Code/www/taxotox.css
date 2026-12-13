@@ -406,3 +406,28 @@ a.btn[disabled], a.btn.disabled { opacity: 0.45; pointer-events: none; }
     .tt-drop-badge { width: 84px; height: 84px; }
     .tt-header img.tt-drop { height: 66px; }
 }
+
+/* Partner logos above the footer */
+.tt-partners {
+    max-width: 1080px; margin: 12px auto 0 auto;
+    background: #fff;
+    border: 1px solid var(--tt-border);
+    border-radius: var(--tt-radius);
+    box-shadow: var(--tt-shadow);
+    padding: 16px 24px 20px 24px;
+    text-align: center;
+}
+.tt-partners-label {
+    font-size: 0.78rem; font-weight: 600; color: var(--tt-text-soft);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px;
+}
+.tt-partners-logos {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: 28px 56px;
+}
+.tt-partners-logos img { height: 100px; width: auto; }
+.tt-partners-logos img.wide { height: 72px; }
+@media (max-width: 768px) {
+    .tt-partners-logos img { height: 64px; }
+    .tt-partners-logos img.wide { height: 42px; }
+}

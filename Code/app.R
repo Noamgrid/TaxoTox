@@ -214,13 +214,15 @@ ui <- fluidPage(
             div(class = "tt-header-links",
                 tags$a(href = USER_GUIDE_URL, target = "_blank", "\U0001F4D6 User Guide"))
         ),
-        # decorative waves along the bottom edge of the header; each path is
-        # two identical 1440-wide periods so a -50% translate loops seamlessly
+        # decorative waves along the bottom edge of the header. Each path's
+        # wave period (720 units) divides the 1440-unit loop distance, so the
+        # -50% translate ends exactly where it started and the restart of the
+        # animation is invisible. Keep this true if the paths are edited.
         div(class = "tt-waves", `aria-hidden` = "true",
             HTML('<svg class="tt-wave w1" viewBox="0 0 2880 60" preserveAspectRatio="none">
                     <path d="M0,30 Q180,8 360,30 T720,30 T1080,30 T1440,30 T1800,30 T2160,30 T2520,30 T2880,30 L2880,60 L0,60 Z" fill="#F3F8FC" opacity="0.45"/></svg>'),
             HTML('<svg class="tt-wave w2" viewBox="0 0 2880 60" preserveAspectRatio="none">
-                    <path d="M0,40 Q240,22 480,40 T960,40 T1440,40 T1920,40 T2400,40 T2880,40 L2880,60 L0,60 Z" fill="#F3F8FC"/></svg>'))
+                    <path d="M0,40 Q180,22 360,40 T720,40 T1080,40 T1440,40 T1800,40 T2160,40 T2520,40 T2880,40 L2880,60 L0,60 Z" fill="#F3F8FC"/></svg>'))
     ),
 
     # ── Progress bar (sticky) ───────────────────────────────────────────────
@@ -426,6 +428,17 @@ ui <- fluidPage(
         # server (download_taxotox_reference, download_known_cas), so they can
         # be brought back by re-adding two downloadButton()s here.
     ),
+
+    # ── Partner logos ────────────────────────────────────────────────────────
+    div(class = "tt-partners",
+        div(class = "tt-partners-label", "Developed in collaboration with"),
+        div(class = "tt-partners-logos",
+            tags$img(src = "partners/estuarine-research-center.png",
+                     alt = "The Israeli Estuarine Research Center"),
+            tags$img(src = "partners/ruppin.webp",
+                     alt = "Ruppin Academic Center"),
+            tags$img(src = "partners/huji.webp", class = "wide",
+                     alt = "The Hebrew University of Jerusalem"))),
 
     div(class = "tt-footer",
         "TaxoTox · toxicity data from the US EPA ECOTOX Knowledgebase · ",
