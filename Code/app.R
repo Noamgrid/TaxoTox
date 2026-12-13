@@ -1359,8 +1359,12 @@ server <- function(input, output, session) {
         tryCatch({
             # ── Build the matched compound lookup table ───────────────────────
             setProgress(0.05, detail = "Building compound lookup table...")
+            # Filter only on the columns we need. final_search_results also
+            # carries a `source` column that is NA for Known_CAS rows once a
+            # manual/PubChem row is appended (rbindlist fill = TRUE), so a
+            # whole-row na.omit() would silently drop every Known_CAS match.
             p_final <- as.data.table(v$final_search_results) %>%
-                na.omit() %>%
+                filter(!is.na(PREFERRED_NAME), !is.na(CASRN), nzchar(CASRN)) %>%
                 distinct(PREFERRED_NAME, .keep_all = TRUE) %>%
                 mutate(cas_number = gsub("-", "", CASRN)) %>%
                 select(PREFERRED_NAME, cas_number)
