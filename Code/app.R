@@ -285,15 +285,15 @@ ui <- fluidPage(
                             "Benchmark values reflect the listed jurisdiction and may not apply to all study contexts; regulatory benchmarks are periodically revised and users should verify currency with the issuing authority. ",
                             "Results depend on the ECOTOX database version installed."
                         ),
-                        h4("Top 10 Riskiest Samples (by PTI)"),
-                        plotOutput("algae_sample_plot"),
-                        plotOutput("crustacean_sample_plot"),
-                        plotOutput("fish_sample_plot"),
-                        hr(),
-                        h4("Top 10 Most Toxic Pollutants per Taxonomic Group"),
-                        plotOutput("algae_pollutant_plot"),
-                        plotOutput("crustacean_pollutant_plot"),
-                        plotOutput("fish_pollutant_plot")
+                        h4("Most toxic samples per taxonomic group, by contribution of the top 5 compounds"),
+                        radioButtons("plot_n_samples", "Samples shown per taxon:",
+                                     choices = c("Top 5" = 5, "Top 10" = 10),
+                                     selected = 10, inline = TRUE),
+                        plotOutput("algae_contrib_plot",      height = "auto"),
+                        br(),
+                        plotOutput("crustacean_contrib_plot", height = "auto"),
+                        br(),
+                        plotOutput("fish_contrib_plot",       height = "auto")
                         ),
                tabPanel("Toxicity Tables",
                         h4("Algae"),
@@ -346,7 +346,6 @@ server <- function(input, output, session) {
         benchmark_results    = NULL,     # named list: one HI table per selected benchmark framework
         ia_results           = NULL,     # named list: IA effect-fraction tables per group
         cama_results         = NULL,     # data.frame: CAMA E_mix per sample
-        plots                = NULL,     # named list of ggplot objects
         manual_additions     = data.table(PREFERRED_NAME = character(), CASRN = character(), source = character()),
         pending_unfound      = NULL       # saved when orientation-check modal is shown
     )
@@ -889,57 +888,100 @@ server <- function(input, output, session) {
         }) # end withProgress
     }
 
-    # ── make_sample_risk_plot ─────────────────────────────────────────────────
-    # Produces a horizontal bar chart showing the PTI (Pollution Toxicity Index)
-    # for the top-N riskiest monitoring stations for a given taxonomic group.
-    # The subtitle names the three stations with the highest PTI.
-    # Returns an empty plot with an informative title if no data are available.
-    make_sample_risk_plot <- function(tox_cal, group_label) {
-        if (is.null(tox_cal) || nrow(tox_cal) == 0)
-            return(ggplot() + labs(title = paste(group_label, ": No data available")))
-        n_show      <- min(10, nrow(tox_cal))
-        top_samples <- tox_cal %>% arrange(desc(RQtg)) %>% slice(1:n_show)
-        y_max       <- max(max(top_samples$RQtg, na.rm = TRUE) * 1.05, 1.15)
-        ggplot(top_samples, aes(x = reorder(Sample, RQtg), y = RQtg)) +
-            geom_col(fill = "steelblue") + theme_minimal() +
-            geom_hline(yintercept = 0.1, linetype = "dashed", colour = "black", linewidth = 0.8) +
-            geom_hline(yintercept = 1.0, linetype = "dashed", colour = "red",   linewidth = 0.8) +
-            annotate("label", x = 0.55, y = 0.1,
-                     label = "Chronic\neffect (0.1)",
-                     angle = 90, hjust = 0, vjust = 0.5,
-                     colour = "black", fill = "white", label.size = 0.3,
-                     size = 4.2, fontface = "bold") +
-            annotate("label", x = 0.55, y = 1.0,
-                     label = "Acute\neffect (1.0)",
-                     angle = 90, hjust = 0, vjust = 0.5,
-                     colour = "red", fill = "white", label.size = 0.3,
-                     size = 4.2, fontface = "bold") +
-            coord_flip(clip = "off", ylim = c(0, y_max)) +
-            labs(title    = paste(group_label, "\u2014 Top", n_show, "Riskiest Samples"),
-                 x = "Sample", y = "Pollution Toxicity Index (PTI)")
+    # ── Contribution plots (one per taxonomic group) ──────────────────────────
+    # Horizontal stacked bars: the top-N samples by RQtg (sum of TUs) for a
+    # taxon, each bar split into the TU contribution of that taxon's 5 most
+    # toxic compounds (ranked by summed TU across the samples shown) plus a
+    # grey "Other" segment for all remaining compounds. Colours are assigned
+    # once across all three taxa so a compound keeps the same colour in every
+    # panel. Samples are keyed by row, not by name, so two input columns with
+    # the same label are never merged into one bar.
+    .PLOT_TOP_COMPOUNDS <- 5
+    .PLOT_OTHER         <- "Other"
+    .PLOT_PALETTE <- c("#2E7BD6", "#E8663A", "#1BAA7E", "#F0A202", "#4B3FA6",
+                       "#E04B4B", "#8B5A2B", "#17A2A8", "#7B4FA0", "#7EC636",
+                       "#FF9A4D", "#5A7A99", "#C8164B", "#B8860B", "#2F4F4F")
+    .PLOT_THRESHOLDS <- data.frame(
+        x   = c(0.1, 1.0),
+        lab = c("Chronic effect (0.1)", "Acute effect (1.0)"),
+        stringsAsFactors = FALSE
+    )
+
+    # tox_df: a "<Taxon> toxicity" table from v$tox_results
+    # (columns Sample, PTI, one numeric TU column per compound).
+    .contribution_data <- function(tox_df, n_samples) {
+        if (is.null(tox_df) || nrow(tox_df) == 0) return(NULL)
+        top <- as.data.frame(tox_df) %>%
+            mutate(.row = row_number()) %>%
+            filter(!is.na(PTI), PTI > 0) %>%
+            arrange(desc(PTI)) %>%
+            slice_head(n = n_samples)
+        if (nrow(top) == 0) return(NULL)
+        long <- top %>%
+            select(-PTI) %>%
+            pivot_longer(cols = -c(Sample, .row), names_to = "Compound", values_to = "TU") %>%
+            filter(!is.na(TU), TU > 0)
+        top_cmp <- long %>%
+            group_by(Compound) %>%
+            summarise(total = sum(TU), .groups = "drop") %>%
+            arrange(desc(total)) %>%
+            slice_head(n = .PLOT_TOP_COMPOUNDS) %>%
+            pull(Compound)
+        long <- long %>%
+            mutate(Compound = if_else(Compound %in% top_cmp, Compound, .PLOT_OTHER)) %>%
+            group_by(.row, Compound) %>%
+            summarise(TU = sum(TU), .groups = "drop")
+        list(top = top, long = long, top_cmp = top_cmp)
     }
 
-    # ── make_pollutant_plot ───────────────────────────────────────────────────
-    # Produces a horizontal boxplot of per-compound TU distributions across all
-    # monitoring stations, limited to the top-10 compounds by median TU.
-    # This identifies the individual pollutants contributing most to mixture
-    # toxicity across the dataset.
-    make_pollutant_plot <- function(tox_cal, group_label) {
-        if (is.null(tox_cal) || nrow(tox_cal) == 0)
-            return(ggplot() + labs(title = paste(group_label, ": No data available")))
-        long_data <- tox_cal %>%
-            select(-RQtg) %>%
-            pivot_longer(cols = -Sample, names_to = "Compound", values_to = "TU") %>%
-            filter(!is.na(TU), TU > 0)
-        top_compounds <- long_data %>%
-            group_by(Compound) %>%
-            summarise(med = median(TU, na.rm = TRUE), .groups = "drop") %>%
-            arrange(desc(med)) %>% slice(1:min(10, n())) %>% pull(Compound)
-        ggplot(long_data %>% filter(Compound %in% top_compounds),
-               aes(x = reorder(Compound, TU, FUN = median), y = TU)) +
-            geom_boxplot() + coord_flip() + theme_minimal() +
-            labs(title = paste(group_label, "\u2014 Top", length(top_compounds), "Pollutants by TU"),
-                 x = "Compound", y = "Toxic Unit (TU)")
+    make_contribution_plot <- function(d, group_label, colours) {
+        if (is.null(d))
+            return(ggplot() + theme_void() +
+                       labs(title = paste0(group_label, ": no data available")))
+        max_val <- max(d$top$PTI)
+        # Always show the chronic line; extend to the acute line only when the
+        # data come reasonably close to it, so low-toxicity panels stay readable.
+        x_max <- max(max_val * 1.05, 0.11)
+        if (max_val >= 0.5) x_max <- max(x_max, 1.05)
+        thr <- .PLOT_THRESHOLDS[.PLOT_THRESHOLDS$x <= x_max, ]
+
+        cmp_levels <- c(d$top_cmp, if (.PLOT_OTHER %in% d$long$Compound) .PLOT_OTHER)
+        long <- d$long %>%
+            mutate(Compound = factor(Compound, levels = cmp_levels),
+                   .row     = factor(.row, levels = rev(d$top$.row)))
+        y_labels <- setNames(d$top$Sample, d$top$.row)
+
+        ggplot(long, aes(x = TU, y = .row, fill = Compound)) +
+            geom_col(width = 0.65) +
+            geom_vline(data = thr, aes(xintercept = x, colour = lab),
+                       linetype = "dashed", linewidth = 0.7, key_glyph = "path") +
+            scale_fill_manual(values = colours[cmp_levels], name = NULL,
+                              guide = guide_legend(order = 1)) +
+            scale_colour_manual(values = c("Chronic effect (0.1)" = "black",
+                                           "Acute effect (1.0)"   = "#C00000"),
+                                breaks = thr$lab, name = NULL,
+                                guide  = guide_legend(order = 2,
+                                                      override.aes = list(linetype = "dashed"))) +
+            scale_y_discrete(labels = y_labels) +
+            scale_x_continuous(limits = c(0, x_max), expand = expansion(mult = c(0, 0.02))) +
+            labs(title = group_label, x = "RQtg", y = "Sample") +
+            theme_bw(base_size = 14, base_family = "serif") +
+            theme(panel.grid.major.y = element_blank(),
+                  panel.grid.minor   = element_blank(),
+                  plot.title         = element_text(size = 16),
+                  legend.key.size    = unit(0.9, "lines"))
+    }
+
+    # Builds all three panels with one shared compound -> colour mapping.
+    make_contribution_plots <- function(tox_results, n_samples) {
+        groups <- c(algae = "Algae", crustacean = "Crustacean", fish = "Fish")
+        data <- lapply(groups, function(g)
+            .contribution_data(tox_results[[paste(g, "toxicity")]], n_samples))
+        all_cmp <- unique(unlist(lapply(data, function(d) d$top_cmp)))
+        colours <- setNames(rep_len(.PLOT_PALETTE, length(all_cmp)), all_cmp)
+        colours[.PLOT_OTHER] <- "#C8C6C0"
+        mapply(make_contribution_plot, data, groups,
+               MoreArgs = list(colours = colours), SIMPLIFY = FALSE)
     }
 
     # =========================================================================
@@ -1425,15 +1467,6 @@ server <- function(input, output, session) {
                 "Fish toxicity"       = format_tox_output(tox_cal_fish)
             )
 
-            setProgress(0.92, detail = "Building plots...")
-            v$plots <- list(
-                algae_samples         = make_sample_risk_plot(tox_cal_algae,      "Algae"),
-                crustacean_samples    = make_sample_risk_plot(tox_cal_crustacean, "Crustacean"),
-                fish_samples          = make_sample_risk_plot(tox_cal_fish,       "Fish"),
-                algae_pollutants      = make_pollutant_plot(tox_cal_algae,        "Algae"),
-                crustacean_pollutants = make_pollutant_plot(tox_cal_crustacean,   "Crustacean"),
-                fish_pollutants       = make_pollutant_plot(tox_cal_fish,         "Fish")
-            )
 
             # ── A-9: HC5-based TU/PTI ────────────────────────────────────────
             # Uses hc5_ssd_ng_L preferentially; falls back to hc5_model_ng_L.
@@ -1870,12 +1903,15 @@ server <- function(input, output, session) {
     })
 
     # ── Plot outputs ──────────────────────────────────────────────────────────
-    output$algae_sample_plot         <- renderPlot({ req(v$plots); v$plots$algae_samples })
-    output$crustacean_sample_plot    <- renderPlot({ req(v$plots); v$plots$crustacean_samples })
-    output$fish_sample_plot          <- renderPlot({ req(v$plots); v$plots$fish_samples })
-    output$algae_pollutant_plot      <- renderPlot({ req(v$plots); v$plots$algae_pollutants })
-    output$crustacean_pollutant_plot <- renderPlot({ req(v$plots); v$plots$crustacean_pollutants })
-    output$fish_pollutant_plot       <- renderPlot({ req(v$plots); v$plots$fish_pollutants })
+    contrib_plots <- reactive({
+        req(v$tox_results)
+        n <- as.integer(input$plot_n_samples %||% 10)
+        make_contribution_plots(v$tox_results, n)
+    })
+    .contrib_height <- function() 110 + 34 * as.integer(input$plot_n_samples %||% 10)
+    output$algae_contrib_plot      <- renderPlot({ contrib_plots()$algae },      height = .contrib_height)
+    output$crustacean_contrib_plot <- renderPlot({ contrib_plots()$crustacean }, height = .contrib_height)
+    output$fish_contrib_plot       <- renderPlot({ contrib_plots()$fish },       height = .contrib_height)
 
     # =========================================================================
     # Download handler — multi-sheet Excel workbook
