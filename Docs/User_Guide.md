@@ -255,22 +255,30 @@ alongside the standard calculation on the same button press:
   when one mode-of-action group is concentrated enough on its own to approach or exceed a
   toxic-unit sum of 1. See `TaxoTox_Technical_Methods.md` Section 10.5 for details and a
   worked diagnostic against TaxoTox's own sample datasets.
-- **Taxon-Sensitive PTI (Nowell et al. 2014)** — uses the USGS NAWQA Pesticide Toxicity
-  Index (PTI) methodology (Nowell, Norman, Moran, Martin & Stone, 2014, *Sci. Total
-  Environ.* 476–477:144–157), the reference method behind the published NWQN/RSQA PTI
-  values many USGS water-quality studies report. The denominator ("sensitive toxicity
-  concentration", STC) is read directly from Nowell et al.'s own published reference
-  table (their Supplementary Appendix B), not recomputed from ECOTOX — so results
-  exactly reproduce, rather than approximate, the values reported in downstream USGS
-  literature (e.g. Covert et al. 2020). Covers **fish and cladocerans only** (Nowell's
-  method doesn't include algae, and TaxoTox doesn't model their third taxon, benthic
-  invertebrates); the cladoceran denominator is restricted to the 17 cladoceran genera
-  Nowell et al. tested, not TaxoTox's full crustacean group, so results are directly
-  comparable to published cladoceran-PTI values in a way the Benchmark Hazard Index
-  method (a cross-invertebrate regulatory value) is not. Coverage is narrower than the
-  other methods since it's limited to the ~480 fish and ~460 cladoceran-genus
-  pesticides/degradates Nowell et al. published STC values for. See
-  `TaxoTox_Technical_Methods.md` Section 10.6 for the full algorithm.
+- **Nowell PTI — Sensitive & Median (Nowell et al. 2014)** — uses the USGS NAWQA
+  Pesticide Toxicity Index (PTI) methodology (Nowell, Norman, Moran, Martin & Stone,
+  2014, *Sci. Total Environ.* 476–477:144–157), the reference method behind the
+  published NWQN/RSQA PTI values many USGS water-quality studies report. This one
+  checkbox always computes **two** denominators, both read directly from Nowell et
+  al.'s own published reference table (their Supplementary Appendix B), not recomputed
+  from ECOTOX:
+  - **Sensitive-PTI** (denominator: "sensitive toxicity concentration", STC) — the
+    screening index used by Covert et al. (2020) and NWQN reports.
+  - **Median-PTI** (denominator: "median toxicity concentration", MTC) — robust to
+    outliers, better for comparing samples/sites; needed to reproduce an external
+    validation study for cladocerans that Sensitive-PTI alone did not match.
+
+  Results appear in four Excel sheets — `Nowell Sens-PTI (Fish)`, `Nowell Sens-PTI
+  (Cladoceran)`, `Nowell Median-PTI (Fish)`, `Nowell Median-PTI (Cladoceran)` — each
+  labeled with its index so the two are never confused. Covers **fish and cladocerans
+  only** (Nowell's method doesn't include algae, and TaxoTox doesn't model their third
+  taxon, benthic invertebrates); the cladoceran denominator is restricted to the 17
+  cladoceran genera Nowell et al. tested, not TaxoTox's full crustacean group, so
+  results are directly comparable to published cladoceran-PTI values in a way the
+  Benchmark Hazard Index method (a cross-invertebrate regulatory value) is not.
+  Coverage is narrower than the other methods since it's limited to the ~480 fish and
+  ~460 cladoceran-genus pesticides/degradates Nowell et al. published STC/MTC values
+  for. See `TaxoTox_Technical_Methods.md` Section 10.6 for the full algorithm.
 
 Full formulas, data sources, and validation for each method are in
 `TaxoTox_Technical_Methods.md` (Sections 5, 5.5, 6, 10, 10.5).

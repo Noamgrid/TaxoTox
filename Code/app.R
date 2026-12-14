@@ -349,7 +349,7 @@ ui <- fluidPage(
                             checkboxInput("method_benchmark", "Benchmark Hazard Index",  value = FALSE),
                             checkboxInput("method_ia",        "Independent Action (IA)", value = FALSE),
                             checkboxInput("method_cama",      "CAMA",                    value = FALSE),
-                            checkboxInput("method_nowell",    "Taxon-Sensitive PTI (Nowell et al. 2014)", value = FALSE)),
+                            checkboxInput("method_nowell",    "Nowell PTI — Sensitive & Median (Nowell et al. 2014)", value = FALSE)),
                         # Benchmark Hazard Index always uses US EPA (A-6); other
                         # frameworks were removed for low coverage (<3% each).
                         # Coverage warning (A-8) — rendered by server when coverage is low
@@ -2119,45 +2119,59 @@ server <- function(input, output, session) {
                 v$cama_results <- NULL
             }
 
-            # ── A-13: Taxon-Sensitive PTI (Nowell et al. 2014) ────────────────
-            # Denominator: sensitive toxicity concentration (STC) as PUBLISHED
-            # by Nowell et al. (2014) Appendix B (see stc_nowell_ng_L in
-            # taxotox_reference.fst / Code/taxotox_install_nowell.R), not
-            # recomputed from TaxoTox's own ECOTOX pull -- this makes results
-            # directly comparable to the literature (e.g. Covert et al. 2020).
+            # ── A-13: Nowell PTI -- Sensitive & Median (Nowell et al. 2014) ────
+            # Two denominators, both PUBLISHED by Nowell et al. (2014) Appendix B
+            # (stc_nowell_ng_L / mtc_nowell_ng_L in taxotox_reference.fst /
+            # Code/taxotox_install_nowell.R), not recomputed from TaxoTox's own
+            # ECOTOX pull -- this makes results directly comparable to the
+            # literature. Both are always computed together under this one
+            # checkbox (no selector, no per-taxon mixing):
+            #   Sensitive-PTI (STC denominator) -- the screening index used by
+            #     Covert et al. (2020) and NWQN reports (<=0.1 low, 0.1-1
+            #     chronic, >1 acute).
+            #   Median-PTI (MTC denominator) -- robust to outliers, for
+            #     comparing samples/sites; the index Nowell calibrated against
+            #     Ceriodaphnia dubia survival. Added because an external
+            #     validation for cladocerans needed MTC, not STC, to match
+            #     (slope 1.00 on 18 samples using MTC; STC alone did not
+            #     reproduce it).
             # Covers fish and cladocerans only (crustacean-group row is
             # restricted to Nowell's 17 cladoceran genera); no algae -- Nowell's
             # method does not cover algae at all.
             if (input$method_nowell) {
                 setProgress(0.97, detail = "Nowell PTI: computing...")
 
-                .calc_nowell <- function(grp) {
+                .calc_nowell <- function(grp, denom_col) {
                     denom <- taxotox_reference %>%
                         filter(cas_number %in% cas_search_list,
                                ecotox_group == grp,
-                               !is.na(stc_nowell_ng_L)) %>%
+                               !is.na(.data[[denom_col]])) %>%
                         left_join(p_final, by = "cas_number") %>%
                         filter(!is.na(PREFERRED_NAME)) %>%
-                        select(PREFERRED_NAME, stc_nowell_ng_L)
+                        select(PREFERRED_NAME, denom_val = all_of(denom_col))
                     if (nrow(denom) == 0) return(NULL)
 
                     denom %>%
                         left_join(v$user_data, by = "PREFERRED_NAME") %>%
-                        mutate(across(where(is.numeric) & !stc_nowell_ng_L,
-                                     ~ .x / stc_nowell_ng_L)) %>%
-                        select(-stc_nowell_ng_L) %>%
+                        mutate(across(where(is.numeric) & !denom_val,
+                                     ~ .x / denom_val)) %>%
+                        select(-denom_val) %>%
                         pivot_longer(cols = 2:length(.), names_to = "Sample", values_to = "TU") %>%
                         pivot_wider(names_from = PREFERRED_NAME, values_from = TU) %>%
                         mutate(PTI = rowSums(across(where(is.numeric)), na.rm = TRUE)) %>%
                         select(Sample, PTI, everything())
                 }
 
-                nowell_fish       <- .calc_nowell("fish")
-                nowell_cladoceran <- .calc_nowell("crustacean")
+                nowell_fish_sens <- .calc_nowell("fish",       "stc_nowell_ng_L")
+                nowell_clad_sens <- .calc_nowell("crustacean", "stc_nowell_ng_L")
+                nowell_fish_med  <- .calc_nowell("fish",       "mtc_nowell_ng_L")
+                nowell_clad_med  <- .calc_nowell("crustacean", "mtc_nowell_ng_L")
 
                 v$nowell_results <- Filter(Negate(is.null), list(
-                    "Nowell PTI (Fish)"       = nowell_fish,
-                    "Nowell PTI (Cladoceran)" = nowell_cladoceran
+                    "Nowell Sens-PTI (Fish)"         = nowell_fish_sens,
+                    "Nowell Sens-PTI (Cladoceran)"   = nowell_clad_sens,
+                    "Nowell Median-PTI (Fish)"       = nowell_fish_med,
+                    "Nowell Median-PTI (Cladoceran)" = nowell_clad_med
                 ))
                 if (length(v$nowell_results) == 0) v$nowell_results <- NULL
             } else {
@@ -2498,7 +2512,7 @@ server <- function(input, output, session) {
             }
         }
 
-        # ── Nowell Taxon-Sensitive PTI sheets ───────────────────────────────────
+        # ── Nowell PTI sheets (Sensitive & Median) ──────────────────────────────
         if (input$method_nowell) {
             if (!is.null(v$nowell_results) && length(v$nowell_results) > 0) {
                 for (sname in names(v$nowell_results)) {
@@ -2509,9 +2523,9 @@ server <- function(input, output, session) {
                 addWorksheet(wb, "Nowell - No Data")
                 writeData(wb, "Nowell - No Data", data.frame(
                     Note = paste0(
-                        "No Taxon-Sensitive PTI (Nowell et al. 2014) values were found for the ",
-                        "uploaded compounds. This method only covers the ~480 fish and ~460 ",
-                        "cladoceran-genus pesticides/degradates Nowell et al. published STC values ",
+                        "No Nowell PTI (Sensitive or Median; Nowell et al. 2014) values were found ",
+                        "for the uploaded compounds. This method only covers the ~480 fish and ~460 ",
+                        "cladoceran-genus pesticides/degradates Nowell et al. published STC/MTC values ",
                         "for; coverage is narrower than the Standard PTI or Benchmark HI methods."
                     ),
                     stringsAsFactors = FALSE

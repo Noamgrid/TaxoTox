@@ -53,8 +53,14 @@ setwd(.script_dir)
 #
 # Output  : Updates ../Data/taxotox_reference.fst in place.
 #   stc_nowell_ng_L -- Nowell's published STC (5th percentile or minimum of
-#                      individual toxicity values; see Nowell AppA.pdf sec 3-4)
-#   n_stc_nowell    -- Nowell's "No. bioassays" count backing that STC
+#                      individual toxicity values; see Nowell AppA.pdf sec 3-4).
+#                      Feeds app.R's Sensitive-PTI.
+#   mtc_nowell_ng_L -- Nowell's published MTC (median of individual toxicity
+#                      values). Feeds app.R's Median-PTI. Same underlying
+#                      bioassays as STC (see n_stc_nowell below), just a
+#                      different percentile of the same data.
+#   n_stc_nowell    -- Nowell's "No. bioassays" count backing both STC and MTC
+#                      (one count per compound x taxon row, not per-index).
 #   Compounds Nowell covers (via ECOTOX/OPP/PPDB) that TaxoTox's own ECOTOX
 #   pull never surfaced are added as brand-new rows, the same pattern step I-2
 #   (CompTox gap-fill) uses for compounds absent from ECOTOX.
@@ -96,7 +102,9 @@ if (!file.exists("../Data/taxotox_reference.fst")) {
     "Nowell AppB column layout changed: expected col 4 = No. bioassays" =
       grepl("bioassays", nm[4], ignore.case = TRUE),
     "Nowell AppB column layout changed: expected col 9 = STC" =
-      grepl("^STC", nm[9])
+      grepl("^STC", nm[9]),
+    "Nowell AppB column layout changed: expected col 10 = MTC" =
+      grepl("^MTC", nm[10])
   )
 
   raw %>%
@@ -104,14 +112,15 @@ if (!file.exists("../Data/taxotox_reference.fst")) {
       chemical_name   = .data[[nm[1]]],
       cas_number_raw  = trimws(.data[[nm[3]]]),
       n_stc_nowell    = as.integer(.data[[nm[4]]]),
-      stc_nowell_ng_L = as.numeric(.data[[nm[9]]]) * UG_TO_NG,
+      stc_nowell_ng_L = as.numeric(.data[[nm[9]]])  * UG_TO_NG,
+      mtc_nowell_ng_L = as.numeric(.data[[nm[10]]]) * UG_TO_NG,
       ecotox_group    = group
     ) %>%
     # Drop rows with no assigned CAS number ("NAV" -- unregistered
     # degradates/mixtures in Nowell's table; cannot join without a CAS).
     filter(grepl("^[0-9]+(-[0-9]+)+$", cas_number_raw)) %>%
     mutate(cas_number = gsub("-", "", cas_number_raw)) %>%
-    select(cas_number, chemical_name, ecotox_group, stc_nowell_ng_L, n_stc_nowell)
+    select(cas_number, chemical_name, ecotox_group, stc_nowell_ng_L, mtc_nowell_ng_L, n_stc_nowell)
 }
 
 nowell_fish       <- .read_nowell_sheet("Table B.1 - Fish", "fish")
@@ -127,37 +136,42 @@ nowell_stc <- bind_rows(nowell_fish, nowell_cladoceran)
 # Nowell2014_AppB.xlsx (e.g. reordered/renamed columns). Values below are
 # taken directly from the published Table B.1/B.2 rows for these compounds.
 # ---------------------------------------------------------------------------
-.check_nowell <- function(cas, name, group, expected_stc_ug_L, tol = 0.01) {
+.check_nowell <- function(cas, name, group, expected_ug_L, col = "stc_nowell_ng_L", tol = 0.01) {
   row <- nowell_stc[nowell_stc$cas_number == gsub("-", "", cas) &
                      nowell_stc$ecotox_group == group, ]
   if (nrow(row) == 0) {
     stop(sprintf("Nowell sanity check FAILED: %s (CAS %s, %s) not found in parsed table.",
                  name, cas, group))
   }
-  parsed <- row$stc_nowell_ng_L[1] / UG_TO_NG
-  if (abs(parsed - expected_stc_ug_L) / expected_stc_ug_L > tol) {
+  parsed <- row[[col]][1] / UG_TO_NG
+  if (abs(parsed - expected_ug_L) / expected_ug_L > tol) {
     stop(sprintf(paste(
-      "Nowell sanity check FAILED for %s (CAS %s, %s): parsed STC = %s ug/L,",
+      "Nowell sanity check FAILED for %s (CAS %s, %s, %s): parsed = %s ug/L,",
       "expected %s ug/L. Nowell2014_AppB.xlsx structure may have changed --",
       "re-derive the column positions in .read_nowell_sheet() above."),
-      name, cas, group, parsed, expected_stc_ug_L))
+      name, cas, group, col, parsed, expected_ug_L))
   }
 }
 .check_nowell("333-41-5",  "Diazinon",     "fish",       85)
 .check_nowell("2921-88-2", "Chlorpyrifos", "crustacean", 0.05306)
 message("Sanity check passed: Nowell AppB column mapping verified against Diazinon and Chlorpyrifos reference values.")
 
+.check_nowell("2921-88-2", "Chlorpyrifos", "crustacean", 0.25,   col = "mtc_nowell_ng_L")
+.check_nowell("333-41-5",  "Diazinon",     "crustacean", 0.66,   col = "mtc_nowell_ng_L")
+.check_nowell("333-41-5",  "Diazinon",     "fish",       2985,  col = "mtc_nowell_ng_L")
+message("Sanity check passed: Nowell AppB MTC column mapping verified against Chlorpyrifos and Diazinon reference values.")
+
 # =============================================================================
 # Join into taxotox_reference.fst
 # =============================================================================
 ref <- read.fst("../Data/taxotox_reference.fst", as.data.table = FALSE) %>%
   mutate(cas_number = as.character(cas_number)) %>%
-  select(-any_of(c("stc_nowell_ng_L", "n_stc_nowell")))  # safe re-run
+  select(-any_of(c("stc_nowell_ng_L", "mtc_nowell_ng_L", "n_stc_nowell")))  # safe re-run
 
-# Add STC/n to existing (cas_number, ecotox_group) rows
+# Add STC/MTC/n to existing (cas_number, ecotox_group) rows
 ref <- ref %>%
   left_join(
-    nowell_stc %>% select(cas_number, ecotox_group, stc_nowell_ng_L, n_stc_nowell),
+    nowell_stc %>% select(cas_number, ecotox_group, stc_nowell_ng_L, mtc_nowell_ng_L, n_stc_nowell),
     by = c("cas_number", "ecotox_group")
   )
 
@@ -172,13 +186,19 @@ new_rows <- nowell_stc %>%
 
 ref <- bind_rows(ref, new_rows)
 
-message("\nNowell STC coverage in reference table:")
-message(sprintf("  fish       : %d / %d rows",
-                sum(!is.na(ref$stc_nowell_ng_L[ref$ecotox_group == "fish"])),
-                sum(ref$ecotox_group == "fish")))
-message(sprintf("  crustacean : %d / %d rows",
-                sum(!is.na(ref$stc_nowell_ng_L[ref$ecotox_group == "crustacean"])),
-                sum(ref$ecotox_group == "crustacean")))
+message("\nNowell STC / MTC coverage in reference table:")
+for (grp in c("fish", "crustacean")) {
+  n_stc <- sum(!is.na(ref$stc_nowell_ng_L[ref$ecotox_group == grp]))
+  n_mtc <- sum(!is.na(ref$mtc_nowell_ng_L[ref$ecotox_group == grp]))
+  n_tot <- sum(ref$ecotox_group == grp)
+  message(sprintf("  %-10s : STC %d / %d rows, MTC %d / %d rows", grp, n_stc, n_tot, n_mtc, n_tot))
+  if (n_stc != n_mtc) {
+    warning(sprintf(paste(
+      "Nowell STC/MTC coverage mismatch for %s: STC=%d, MTC=%d. Both should come from the",
+      "same Appendix B row per compound -- investigate before trusting Median-PTI results."),
+      grp, n_stc, n_mtc))
+  }
+}
 message(sprintf("  %d new rows added for compounds absent from TaxoTox's ECOTOX pull",
                 nrow(new_rows)))
 

@@ -1076,7 +1076,7 @@ attempted here) rather than a reference-table lookup change.
 
 ---
 
-## 10.6 Taxon-Sensitive PTI (Nowell et al. 2014)
+## 10.6 Nowell PTI — Sensitive & Median (Nowell et al. 2014)
 
 ### 10.6.1 Background
 
@@ -1090,7 +1090,27 @@ group) or the Benchmark Hazard Index (a cross-invertebrate EPA regulatory value)
 of which use denominators computed over a different, broader species population than
 Nowell et al.'s taxon-restricted approach.
 
-TaxoTox uses Nowell et al.'s own **published** STC values directly (from their
+Nowell et al.'s Appendix B publishes **two** denominators per compound × taxon, both
+derived from the same underlying acute bioassays (96h fish LC50, 48h cladoceran
+EC50/LC50):
+
+- **STC** (sensitive toxicity concentration: 5th percentile, or the minimum when data
+  are too few) → **Sensitive-PTI**. The screening index used by Covert et al. (2020) and
+  NWQN reports, with thresholds ≤0.1 low, 0.1–1 chronic, >1 acute.
+- **MTC** (median toxicity concentration) → **Median-PTI**. Robust to outliers, intended
+  for comparing samples/sites rather than screening; the index Nowell et al. calibrated
+  against *Ceriodaphnia dubia* survival (≤50% survival in 44% of samples scoring 0.1–1;
+  0% survival in 96% of samples scoring >1).
+
+TaxoTox computes **both**, always together, under a single checkbox — there is no
+selector, and results are never mixed across taxa or overridden per compound. Every
+output sheet/label states which index it is (§10.6.4). Median-PTI was added because an
+external validation dataset for cladocerans failed to reproduce against Sensitive-PTI;
+recomputed with Median-PTI, it matched with slope 1.00 across 18 samples — Sensitive-PTI
+and Median-PTI are not interchangeable, and which one a given external study used has to
+be checked before comparing against it.
+
+TaxoTox uses Nowell et al.'s own **published** STC/MTC values directly (from their
 Supplementary Appendix B), rather than re-deriving them from TaxoTox's local ECOTOX
 snapshot. An earlier version of TaxoTox recomputed STC from ECOTOX using Nowell et al.'s
 "Approach B" procedure (5th percentile of individual toxicity values when n > 12,
@@ -1099,20 +1119,23 @@ e.g. Diazinon fish STC: ~45 µg/L recomputed vs. 85 µg/L published; Atrazine fi
 ~2099 µg/L recomputed vs. 4500 µg/L published — because Nowell et al.'s STC also draws
 on USEPA OPP aquatic-life benchmarks and the Pesticide Properties Database (PPDB), not
 ECOTOX alone, and because ECOTOX itself has been revised since their 2012–2013 data
-pull. Using the published table instead makes TaxoTox's Taxon-Sensitive PTI exactly
-reproduce, rather than approximate, the values reported in downstream USGS literature
-(e.g. Covert et al. 2020).
+pull. Using the published table instead makes TaxoTox's Nowell PTI exactly reproduce,
+rather than approximate, the values reported in downstream USGS literature (e.g. Covert
+et al. 2020).
 
 ### 10.6.2 Formula
 
-$$TU_i = \frac{C_i}{STC_i} \qquad PTI_j = \sum_i TU_{ij}$$
+$$TU_i^{STC} = \frac{C_i}{STC_i} \qquad Sensitive\text{-}PTI_j = \sum_i TU_{ij}^{STC}$$
 
-Standard Concentration Addition, identical in form to the Standard PTI — only the
-denominator source differs. $STC_i$ is read directly from Nowell et al.'s published
-Table B.1 (fish) / Table B.2 (cladocerans); see Nowell et al. (2014) Supplementary
-Appendix A, sections 3–4, for how they derived it (5th percentile of individual
-toxicity values when n > 12, otherwise the minimum — "Approach B" of five candidate
-procedures they evaluated).
+$$TU_i^{MTC} = \frac{C_i}{MTC_i} \qquad Median\text{-}PTI_j = \sum_i TU_{ij}^{MTC}$$
+
+Both are standard Concentration Addition, identical in form to the Standard PTI and to
+each other — only the denominator source differs. $STC_i$/$MTC_i$ are read directly
+from Nowell et al.'s published Table B.1 (fish) / Table B.2 (cladocerans), columns "STC
+(µg/L)" and "MTC (µg/L)" respectively; see Nowell et al. (2014) Supplementary Appendix
+A, sections 3–4, for how STC was derived (5th percentile of individual toxicity values
+when n > 12, otherwise the minimum — "Approach B" of five candidate procedures they
+evaluated). MTC is simply the median of the same underlying individual toxicity values.
 
 ### 10.6.3 Taxon definition and data source
 
@@ -1153,9 +1176,15 @@ the same way step I-2 (CompTox gap-fill) adds rows for compounds absent from ECO
 
 ### 10.6.4 Output
 
-Two sheets: `Nowell PTI (Fish)`, `Nowell PTI (Cladoceran)` — column `PTI` (matching
-Nowell/Covert's own terminology, distinct from the Benchmark HI method's `HI` column),
-plus per-compound TU columns.
+Four sheets, one per index × taxon (names kept ≤31 characters for Excel's worksheet-name
+limit, the same constraint CAMA's sheet names hit — see §10.5.4):
+
+- `Nowell Sens-PTI (Fish)`, `Nowell Sens-PTI (Cladoceran)` — Sensitive-PTI (STC)
+- `Nowell Median-PTI (Fish)`, `Nowell Median-PTI (Cladoceran)` — Median-PTI (MTC)
+
+Each has column `PTI` (matching Nowell/Covert's own terminology, distinct from the
+Benchmark HI method's `HI` column), plus per-compound TU columns. Which sheet holds
+which index is stated in the sheet name itself, not just in this documentation.
 
 ### 10.6.5 References
 
