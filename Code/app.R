@@ -209,7 +209,7 @@ ui <- fluidPage(
                 div(class = "tt-brand",
                     HTML('<span class="taxo">Taxo</span><span class="tox">Tox</span>')),
                 div(class = "tt-tagline",
-                    "Mixture toxicity screening for algae, crustaceans and fish")
+                    "Mixture toxicity assessment for aquatic ecosystems")
             ),
             div(class = "tt-header-links",
                 tags$a(href = USER_GUIDE_URL, target = "_blank", "\U0001F4D6 User Guide"))
@@ -287,7 +287,12 @@ ui <- fluidPage(
             div(class = "tt-note units", HTML(
                 "<strong>⚠ Units:</strong> all uploaded concentrations must be in <span class='tt-unit'>ng/L</span> ",
                 "(nanograms per litre). TaxoTox does not convert units; other units will be ",
-                "silently misread and give incorrect results.")),
+                "silently misread and give incorrect results.",
+                "<div class='tt-note-line'><strong>⚠ Clean data:</strong> the table must contain only ",
+                "pollutant names, sample names and <strong>numeric values</strong>. Remove any metadata ",
+                "(units, notes, detection limits, extra header rows) and any signs such as ",
+                "<span class='tt-unit'>&lt;</span> <span class='tt-unit'>&gt;</span> ",
+                "<span class='tt-unit'>-</span> before uploading.</div>")),
 
             checkboxInput("use_pubchem",
                           "Search PubChem for unrecognised pollutant names",

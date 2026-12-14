@@ -10,7 +10,6 @@ Data/install_timestamps.csv
 Data/dtxsid_map.csv
 
 # Large data files — stored locally, not in repo
-Data/taxotox_reference.fst
 Data/Known_CAS.fst
 Data/Known_CAS_backup.fst
 

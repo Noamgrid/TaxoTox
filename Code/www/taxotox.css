@@ -431,3 +431,6 @@ a.btn[disabled], a.btn.disabled { opacity: 0.45; pointer-events: none; }
     .tt-partners-logos img { height: 64px; }
     .tt-partners-logos img.wide { height: 42px; }
 }
+
+/* Second statement inside the units note */
+.tt-note-line { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(11, 42, 91, 0.12); }

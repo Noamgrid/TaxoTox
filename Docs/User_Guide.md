@@ -44,6 +44,10 @@ Open the hosted app — nothing to install: [https://yairsuari.shinyapps.io/Taxo
 > silently treated as ng/L and produce incorrect Toxic Unit / PTI results. Convert your
 > data to ng/L before uploading.
 
+> ⚠️ **The data must be clean.** The table may contain only pollutant names, sample names
+> and numeric values. Remove any metadata (units, notes, detection limits, extra header
+> rows) and any signs such as `<`, `>` or `-` before uploading.
+
 The app accepts two layouts and auto-detects which one you're using:
 
 **Layout A — pollutant names in the first column (default)**
